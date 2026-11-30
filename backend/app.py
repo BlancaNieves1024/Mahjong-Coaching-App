@@ -2,13 +2,24 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+from pathlib import Path
 
 from flask import Flask, Response, jsonify, request, render_template, abort
 
-from build_report import build_report, VALID_TILES
-import utils
+# 画面の部品（テンプレート・build_report.py）は frontend/ にある（FE 担当）
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-app = Flask(__name__)
+from frontend.build_report import build_report, VALID_TILES  # noqa: E402
+import pipeline  # noqa: E402
+
+app = Flask(
+    __name__,
+    template_folder=str(ROOT / "frontend" / "templates"),
+    static_folder=str(ROOT / "frontend" / "static"),
+)
 app.config["JSON_AS_ASCII"] = False
 
 
@@ -131,7 +142,7 @@ def _execute_analysis():
     is_html = _wants_html()
 
     try:
-        records = utils.run_analysis(
+        records = pipeline.run_analysis(
             source_type=source_type,
             seat=int(seat),
             url=url,

@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 RESULT_DIR = Path(__file__).resolve().parent / "result"
-SOURCE_DIR = Path(__file__).resolve().parent / "source"
+SOURCE_DIR = Path(__file__).resolve().parent / "tests" / "fixtures"
 
 DEFAULT_ENDPOINT = os.environ.get("MJAI_REVIEWER_ENDPOINT", "http://localhost:8000/report")
 

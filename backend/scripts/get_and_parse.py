@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 RESULT_DIR = Path(__file__).resolve().parent / "result"
-SOURCE_DIR = Path(__file__).resolve().parent / "source"
+SOURCE_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
 
 
 def resolve_json_path(path: str) -> Path:

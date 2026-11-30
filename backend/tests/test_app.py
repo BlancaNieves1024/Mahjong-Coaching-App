@@ -4,14 +4,14 @@ from pathlib import Path
 import sys
 
 # backend ディレクトリをパスに追加
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import app
 
 
 class MahjongCoachingBackendTestCase(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
-        self.sample_html_path = Path(__file__).resolve().parent / "source" / "test_report.html"
+        self.sample_html_path = Path(__file__).resolve().parent / "fixtures" / "test_report.html"
 
     def test_invalid_seat(self):
         res = self.client.post("/analyze?seat=5")

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import build_ai_input
-from build_report import worst_ranks
+from advice_targets import worst_ranks
 import interactakochan
 import interactllm
 
