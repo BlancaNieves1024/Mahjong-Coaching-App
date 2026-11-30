@@ -1,58 +1,64 @@
-# Mahjong-Coaching_FrontEnd
+# Mahjong-Coaching-App
 
-麻雀AI牌譜添削ツールのフロントエンド（Flask + Jinja2）。牌譜URLやバックエンドの解析結果（JSON）を受け取り、AIの選択と自分の選択の期待値差を画面に表示する。
+麻雀 AI コーチングアプリ（若手技術分科会）。天鳳の牌譜を Akochan（mjai-reviewer）で解析し、期待値差の大きい局面に OCI Generative AI のアドバイスを付けて、結果画面に表示します。
 
-## バージョン
+BE（kr813/Mahjong-Coaching2）と FE（BlancaNieves1024/Mahjong-Coaching_Frontend）を統合したリポジトリです。両方のコミット履歴を残しています。
 
-| 版 | フォルダ | 内容 | 状態 |
-|---|---|---|---|
-| v2 | [apps/v2](apps/v2/) | 半荘全部（全局・全巡目）を表示。期待値差 0.15 以上の局面に⚠️とAIアドバイス欄。副露・鳴き・他家打牌に対応 | **現行版** |
-| v1 | [apps/v1](apps/v1/) | 最大期待値ロスの1局面だけを表示 | 参照用 |
+## 構成
 
-入力画面（`templates/index.html`）は v1・v2 で共通。
-
-## 起動方法（v2）
+凡例: **[BE]** BE 担当 ／ **[FE]** FE 担当 ／ **[共通]** 変更するときは両担当で合意
 
 ```
-pip install -r requirements.txt
-cd apps/v2
-python app.py
+Mahjong-Coaching-App/
+├── README.md                    [共通]
+├── CONTRIBUTING.md              [共通] 開発ルール（ブランチ・PR・レビュー）
+├── requirements.txt             [共通] BE・FE 共通の依存パッケージ
+├── .github/CODEOWNERS           [共通]
+├── backend/                     [BE] Flask アプリと、牌譜の解析から JSON の生成まで
+├── frontend/                    [FE] 画面の部品（build_report.py・テンプレート）。Flask は持たない
+├── docs/
+│   ├── api/ai-input-format.md   [共通] BE と FE の JSON 仕様
+│   ├── project/                 [共通] 進捗報告、WBS、構成案と開発ルール
+│   ├── backend/                 [BE] 詳細仕様書
+│   └── frontend/                [FE] 画面キャプチャ
+├── shared/samples/              [共通] 仕様どおりのサンプル JSON、牌譜 URL
+└── archive/                     統合前の旧ファイル（backend/・frontend/）
 ```
 
-ブラウザで http://127.0.0.1:8080/ を開く。詳しい手順と動作確認の方法は [apps/v2/README.md](apps/v2/README.md)。
-
-## フォルダ構成
+処理の流れ:
 
 ```
-apps/
-  v1/            旧版（1局面表示・参照用）
-  v2/            現行版（半荘全部表示）
-    data/        ダミーのバックエンド返り値、サンプル
-    tools/       入力JSON・ダミーデータの生成スクリプト（Akochanのレポート → 入力JSON）
-prototypes/      開発途中の検証（01: akochan出力からの悪手抽出、02: 画面HTML試作、11: HTML整形、99: 旧ファイル）
-shared/samples/  牌譜URL・バックエンド返り値JSONのサンプル（v1・v2 共通）
-docs/
-  api/           バックエンドとのJSON仕様（ai-input-format.md）
-  project/       進捗報告・WBS
-  images/        画面キャプチャ（prototype / v1 / v2 / shared）
+ブラウザ ──牌譜URL──▶ backend/app.py（Flask）                 [BE]
+                         ├ 解析して JSON を作る               [BE]
+                         ├ build_report(JSON) を呼ぶ          → frontend/build_report.py [FE]
+                         └ render_template() で HTML を返す   → frontend/templates/      [FE]
+ブラウザ ◀──HTML──┘
 ```
 
-v2 のダミーデータは、Akochan が出力したレポート（半荘・6局・63局面）から、`apps/v2/tools/build_ai_input.py` で生成している。
+## 起動
 
-バックエンドの返り値の形式は [docs/api/ai-input-format.md](docs/api/ai-input-format.md)（入力JSONの `commentary` にAIのアドバイスを入れたもの）。v2 は、その中から画面に必要な項目だけを読む。
+前提: Python 3.10 以上、Akochan 解析サーバー（mjai-reviewer）が起動していること（既定 `http://localhost:8000`）。詳しくは [backend/README.md](backend/README.md)。
 
-## 旧構成からの対応
+```
+pip install -r requirements.txt     # リポジトリのルートで（初回のみ）
+cd backend
+python app.py                       # http://127.0.0.1:8080/
+```
 
-| 旧 | 新 |
-|---|---|
-| `00_Projects/` | `docs/project/` |
-| `01_WorstExtractionFromAkochan/` | `prototypes/01_WorstExtractionFromAkochan/` |
-| `02_ScreenHTML/` | `prototypes/02_ScreenHTML/` |
-| `03_InputOutputHTML/` | `apps/v1/` |
-| `11_HTMLConversion/` | `prototypes/11_HTMLConversion/` |
-| `12_images/` | `docs/images/` |
-| `13_sampledata/tenhou_sample.txt` | `shared/samples/tenhou_sample_urls.txt` |
-| `23_InputOutputHTML/` | `apps/v2/` |
-| `99_old/` | `prototypes/99_old/` |
+## テスト・確認
 
-整理前の状態はタグ `archive/before-reorg` で参照できる。
+```
+cd backend && python -m unittest discover tests     # BE
+python frontend/tools/preview.py                     # FE（ルートで。BE を起動せずに結果画面を書き出す）
+```
+
+## 開発ルール
+
+[CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。main への直接 push はできません。ブランチを切って PR を出します。
+
+## リンク
+
+- JSON 仕様: [docs/api/ai-input-format.md](docs/api/ai-input-format.md)
+- BE: [backend/README.md](backend/README.md)
+- FE: [frontend/README.md](frontend/README.md)
+- 統合時の構成案と開発ルール: [docs/project/統合リポジトリ_構成案と開発ルール.md](docs/project/統合リポジトリ_構成案と開発ルール.md)

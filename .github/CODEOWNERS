@@ -1,0 +1,10 @@
+# 共通部分は、PR を作った人ではないほうの承認が必要（作成者の承認は数えられない）。
+# 担当フォルダ（backend/、frontend/）は書かない＝自分でマージできる。
+# 相手の担当フォルダを触るときは、運用ルールで相手にレビューを頼む（CONTRIBUTING.md）。
+/docs/api/          @kr813 @BlancaNieves1024
+/docs/project/      @kr813 @BlancaNieves1024
+/shared/            @kr813 @BlancaNieves1024
+/README.md          @kr813 @BlancaNieves1024
+/CONTRIBUTING.md    @kr813 @BlancaNieves1024
+/requirements.txt   @kr813 @BlancaNieves1024
+/.github/           @kr813 @BlancaNieves1024

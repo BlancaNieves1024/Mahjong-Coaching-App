@@ -7,8 +7,8 @@
   - 評価値（候補の表）: HTMLの局面エントリ（`details.entry`）から取得
   - 河・副露・他家の状況・他家の手牌: HTMLに埋め込まれた天鳳形式JSON（局ごとに `<textarea>` が1つ）から復元
   - 「自分」の席は、レポートのメタデータ（`player id`）から取る。0〜3のどの席でもよい。他家は、自分から見た位置（下家・対面・上家）で表す。
-- 生成スクリプト: `apps/v2/tools/reconstruct_table_state.py`（卓の状況の復元）、`apps/v2/tools/build_ai_input.py`（入力JSONの統合）。
-- サンプル出力: `shared/samples/ai_input_sample_east1.json`（東1局・席0・18局面）、`apps/v2/data/dummy_backend_response.json`（半荘・席2・6局・63局面）。
+- 生成スクリプト: `backend/reconstruct_table_state.py`（卓の状況の復元）、`backend/build_ai_input.py`（入力JSONの統合）。
+- サンプル出力: `shared/samples/ai_input_sample_east1.json`（東1局・席0・18局面）、`frontend/data/dummy_backend_response.json`（半荘・席2・6局・63局面）。
 - 出力側（バックエンド）で必要な変更は、「差（`decision.loss` の絶対値）の大きい順にワースト5の局面だけ生成AIに入力し、返ってきた文を `commentary` に入れる」処理。返り値の形式は、第6章。
 
 ## 2. 全体構造
@@ -180,7 +180,7 @@
 - 複数の局面は、オブジェクトの配列で返す（局面が1件なら、オブジェクト単独でもよい）。
 - `commentary` が必要なのは、半荘全体で `decision.loss` の絶対値が大きい順にワースト5の局面だけ（`loss` が `null`・0 の局面は除く。同じ値なら先の局面を上位にする）。他の局面は `null` のままでよい。画面はワースト5以外の `commentary` を表示しない。
 - 牌コードは、第3章の表記だけ。天鳳形式の数字コードは、画面側が受け付けない（400エラー）。
-- 画面（`apps/v2`）が読む項目は、次のとおり。読まない項目は、中身が壊れていても検査しない。河が無い局面は、河の欄を出さない。
+- 画面（`frontend/build_report.py`）が読む項目は、次のとおり。読まない項目は、中身が壊れていても検査しない。河が無い局面は、河の欄を出さない。
 
 | 画面の情報 | JSONの場所 |
 |---|---|
@@ -197,7 +197,7 @@
 
 ## 7. 実際のJSONの例
 
-7.1・7.2は `shared/samples/ai_input_sample_east1.json`（東1局・席0・18局面）、7.3・7.4は `apps/v2/data/dummy_backend_response.json`（半荘・席2・63局面）の実データを、そのまま整形したもの。候補はすべて載せている。
+7.1・7.2は `shared/samples/ai_input_sample_east1.json`（東1局・席0・18局面）、7.3・7.4は `frontend/data/dummy_backend_response.json`（半荘・席2・63局面）の実データを、そのまま整形したもの。候補はすべて載せている。
 
 ### 7.1 打牌の判断（8巡目・自分のツモ）
 
@@ -972,7 +972,7 @@
 
 ## 8. 検証状況と、未検証・要確認事項
 
-検証済み（`apps/v2/tools/build_ai_input.py`）:
+検証済み（`backend/build_ai_input.py`）:
 
 - 自分の手牌・副露が、レポートの表示と一致すること。全局面で照合し、一致しなければ、変換がエラーで止まる。
 - 和了者の手牌が、和了の形になること（半荘・6局の和了6件すべて）。他家の手牌は、レポートに表示がなく、直接の照合ができないため、この確認で代える。

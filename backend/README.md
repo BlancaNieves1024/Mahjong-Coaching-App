@@ -8,23 +8,21 @@ AI (Akochan / mjai-reviewer) の麻雀牌譜解析結果から卓状況（河・
 
 ## プロジェクト構成
 
-- **`docs/`**: 詳細仕様書・ドキュメント
-  - **`code_detail.md`**: 詳細仕様書（Markdown 版）
-  - **`code_detail.pdf`**: 詳細仕様書（PDF 版）
-  - **`code_detail.html`**: 仕様書 HTML プレビュー
-  - **`generate_pdf.py`**: 仕様書 PDF 自動生成スクリプト
-- **`backend/`**: Flask サーバーおよび解析処理スクリプト
-  - **`app.py`**: アプリケーションのメインエントリーポイント（Flask）
-  - **`utils.py`**: 解析実行およびデータ統合のオーケストレーション
-  - **`build_ai_input.py`**: レポートHTMLから各局面の評価値・候補手・卓状況を統合し、新仕様 JSON を生成するモジュール
-  - **`shanten_calculator.py`**: 手牌の向聴数（シャンテン数）および有効牌・受け入れ枚数（残り枚数・最大枚数）を高速計算するモジュール
-  - **`build_report.py`**: 新仕様 JSON から画面（`result_manyhands.html`）用ビューモデルへの変換モジュール
-  - **`reconstruct_table_state.py`**: 埋め込み天鳳形式ログから自他家の手牌・河・副露・ドラなどの卓状況を完全復元するモジュール
-  - **`interactakochan.py`**: Akochan 解析エンジン（mjai-reviewer サーバー）との連携モジュール
-  - **`interactllm.py`**: OCI Generative AI Agent と連携してアドバイスを生成するモジュール
-  - **`prompt.txt`**: OCI 側に登録する AI コーチの指示文
-  - **`requirements.txt`**: 依存 Python パッケージ定義（Flask, beautifulsoup4, lxml, oci）
-  - **`test_app.py`**: 自動テストスクリプト
+統合リポジトリ `Mahjong-Coaching-App` の `backend/`（BE 担当）です。全体の構成はルートの [README.md](../README.md) を参照してください。
+
+- **`app.py`**: アプリケーションのメインエントリーポイント（Flask。BE が管理する唯一のアプリ）。画面のテンプレートと `build_report.py` は `frontend/`（FE 担当）から読み込む
+- **`pipeline.py`**: 解析実行およびデータ統合のオーケストレーション（旧 `utils.py`）
+- **`advice_targets.py`**: AI アドバイスを付ける局面（期待値差ワースト5）の選び方
+- **`build_ai_input.py`**: レポートHTMLから各局面の評価値・候補手・卓状況を統合し、新仕様 JSON を生成するモジュール
+- **`shanten_calculator.py`**: 手牌の向聴数（シャンテン数）および有効牌・受け入れ枚数（残り枚数・最大枚数）を高速計算するモジュール
+- **`reconstruct_table_state.py`**: 埋め込み天鳳形式ログから自他家の手牌・河・副露・ドラなどの卓状況を完全復元するモジュール
+- **`interactakochan.py`**: Akochan 解析エンジン（mjai-reviewer サーバー）との連携モジュール
+- **`interactllm.py`**: OCI Generative AI Agent と連携してアドバイスを生成するモジュール
+- **`prompts/prompt.txt`**: OCI 側に登録する AI コーチの指示文
+- **`scripts/`**: 補助スクリプト（`check-oci-endpoint.sh`、`get_and_parse.py`、`extract.py`）
+- **`tests/`**: 自動テスト（`test_app.py`、`test_interactllm.py`）と、テスト用データ `fixtures/`（旧 `source/`）
+- 詳細仕様書: [docs/backend/code_detail.md](../docs/backend/code_detail.md)
+- 依存パッケージ: ルートの [requirements.txt](../requirements.txt)（BE・FE 共通）
 
 ---
 
@@ -40,26 +38,28 @@ AI (Akochan / mjai-reviewer) の麻雀牌譜解析結果から卓状況（河・
 
 ### 1. 依存ライブラリのインストール
 ```bash
-cd backend
+# リポジトリのルートで実行
 pip install -r requirements.txt
 ```
 
 ### 2. アプリケーションの起動
 ```bash
+cd backend
 python app.py
 ```
 デフォルトでは `http://0.0.0.0:8080`（環境変数 `PORT` で変更可能）で起動します。
 
 ### 3. テストの実行
 ```bash
-python backend/test_app.py
+cd backend
+python -m unittest discover tests     # pytest があれば python -m pytest tests でも可
 ```
 
 ---
 
 ## OCI の助言生成を使う場合
 
-アプリをデプロイする前に、対象エンドポイントで実際に助言本文を生成するモデルのカスタム指示に [backend/prompt.txt](backend/prompt.txt) の内容を登録してください。たとえば RAG ツールが回答本文を生成する構成では、生成モデルのカスタム指示（`generationLlmCustomization.instruction`）が設定先です。利用中の構成に本文生成用のカスタム指示があるかを確認し、OCI 側で局面 JSON を試して、回答の最終行に `[[ADVICE_COMPLETE]]` が付くことを確認してください。
+アプリをデプロイする前に、対象エンドポイントで実際に助言本文を生成するモデルのカスタム指示に [prompts/prompt.txt](prompts/prompt.txt) の内容を登録してください。たとえば RAG ツールが回答本文を生成する構成では、生成モデルのカスタム指示（`generationLlmCustomization.instruction`）が設定先です。利用中の構成に本文生成用のカスタム指示があるかを確認し、OCI 側で局面 JSON を試して、回答の最終行に `[[ADVICE_COMPLETE]]` が付くことを確認してください。
 
 検証用エンドポイントに切り替える場合は、バックエンド起動時に `OCI_AGENT_ENDPOINT_OCID` にそのエンドポイントの OCID を指定します。接続リージョンは OCID から取得します。未設定または空白の場合は従来の大阪リージョンのエンドポイントを使用します。
 
