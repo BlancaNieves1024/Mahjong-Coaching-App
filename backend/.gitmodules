@@ -1,0 +1,3 @@
+[submodule "mjai-reviewer"]
+	path = mjai-reviewer
+	url = https://github.com/Equim-chan/mjai-reviewer.git
