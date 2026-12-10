@@ -61,7 +61,16 @@ python -m unittest discover tests     # pytest があれば python -m pytest tes
 
 アプリをデプロイする前に、対象エンドポイントで実際に助言本文を生成するモデルのカスタム指示に [prompts/prompt.txt](prompts/prompt.txt) の内容を登録してください。たとえば RAG ツールが回答本文を生成する構成では、生成モデルのカスタム指示（`generationLlmCustomization.instruction`）が設定先です。利用中の構成に本文生成用のカスタム指示があるかを確認し、OCI 側で局面 JSON を試して、回答の最終行に `[[ADVICE_COMPLETE]]` が付くことを確認してください。
 
-検証用エンドポイントに切り替える場合は、バックエンド起動時に `OCI_AGENT_ENDPOINT_OCID` にそのエンドポイントの OCID を指定します。接続リージョンは OCID から取得します。未設定または空白の場合は従来の大阪リージョンのエンドポイントを使用します。
+接続するエージェント・エンドポイントの OCID は、環境変数 `OCI_AGENT_ENDPOINT_OCID` で指定します（必須）。コードには書きません。接続リージョンは OCID から取得します。未設定または空白の場合は OCI を呼ばず、ログにエラーを出して助言を `null` にします。
+
+OCI の VM では `~/.bashrc` に設定し、そのシェルから起動します。
+
+```bash
+# ~/.bashrc（Ubuntu の場合は先頭近くに書く）
+export OCI_AGENT_ENDPOINT_OCID='<エンドポイントの OCID>'
+```
+
+一時的に検証用エンドポイントに切り替える場合は、起動時に上書きします。
 
 ```bash
 OCI_AGENT_ENDPOINT_OCID='<検証用エンドポイントの OCID>' python app.py

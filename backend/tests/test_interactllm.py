@@ -27,6 +27,9 @@ class OciClientEndpointTest(unittest.TestCase):
         )
 
 
+TEST_ENDPOINT_OCID = "ocid1.genaiagentendpoint.oc1.ap-osaka-1.testdefault"
+
+
 class AdviceGenerationTest(unittest.TestCase):
     def setUp(self):
         self.client = Mock()
@@ -37,6 +40,9 @@ class AdviceGenerationTest(unittest.TestCase):
         client_patch = patch("interactllm._get_client_and_signer", return_value=self.client)
         self.get_client = client_patch.start()
         self.addCleanup(client_patch.stop)
+        env_patch = patch.dict(os.environ, {"OCI_AGENT_ENDPOINT_OCID": TEST_ENDPOINT_OCID})
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
 
     def test_complete_advice_sends_only_situation_and_profile(self):
         self.client.chat.return_value = chat_response("安全牌を残しましょう。\n[[ADVICE_COMPLETE]]\n")
@@ -113,15 +119,21 @@ class AdviceGenerationTest(unittest.TestCase):
                 [endpoint_id, endpoint_id],
             )
 
-    def test_blank_endpoint_override_uses_default(self):
-        self.client.chat.return_value = chat_response("助言です。\n[[ADVICE_COMPLETE]]")
-        with patch.dict(os.environ, {"OCI_AGENT_ENDPOINT_OCID": " "}):
-            self.assertEqual(interactllm._generate_advice({}), "助言です。")
-        self.get_client.assert_called_once_with("ap-osaka-1")
-        self.assertEqual(
-            self.client.chat.call_args.kwargs["agent_endpoint_id"],
-            interactllm.DEFAULT_AGENT_ENDPOINT_OCID,
-        )
+    def test_blank_endpoint_returns_no_advice_without_calling_oci(self):
+        for value in (" ", ""):
+            with self.subTest(value=value), patch.dict(os.environ, {"OCI_AGENT_ENDPOINT_OCID": value}):
+                with self.assertLogs("interactllm", level="ERROR"):
+                    self.assertIsNone(interactllm._generate_advice({}))
+        self.get_client.assert_not_called()
+        self.client.chat.assert_not_called()
+
+    def test_missing_endpoint_returns_no_advice_without_calling_oci(self):
+        with patch.dict(os.environ):
+            del os.environ["OCI_AGENT_ENDPOINT_OCID"]
+            with self.assertLogs("interactllm", level="ERROR"):
+                self.assertIsNone(interactllm._generate_advice({}))
+        self.get_client.assert_not_called()
+        self.client.chat.assert_not_called()
 
     def test_chat_error_returns_no_advice(self):
         self.client.chat.side_effect = RuntimeError("service unavailable")
