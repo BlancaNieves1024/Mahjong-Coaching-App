@@ -10,7 +10,8 @@ from oci.generative_ai_agent_runtime.models import ChatDetails, CreateSessionDet
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_AGENT_ENDPOINT_OCID = "ocid1.genaiagentendpoint.oc1.ap-osaka-1.amaaaaaapimhcliaxbtu4ubtsaab7sydtcj4cut2aqdshdhtwpgirrqqqrwq"
+# エンドポイントの OCID はコードに書かず、環境変数から読む（OCI の VM では ~/.bashrc で設定する）
+ENDPOINT_ENV = "OCI_AGENT_ENDPOINT_OCID"
 ADVICE_END_MARKER = "[[ADVICE_COMPLETE]]"
 
 
@@ -268,7 +269,10 @@ def _generate_advice(parsed_data=None) -> str | None:
     standard = ""
     try:
         situation = _format_record(parsed_data or {})
-        endpoint_id = os.getenv("OCI_AGENT_ENDPOINT_OCID", "").strip() or DEFAULT_AGENT_ENDPOINT_OCID
+        endpoint_id = os.getenv(ENDPOINT_ENV, "").strip()
+        if not endpoint_id:
+            logger.error("環境変数 %s が設定されていません（~/.bashrc を確認してください）", ENDPOINT_ENV)
+            return None
         version, resource, _realm, region, identifier = endpoint_id.split(".", 4)
         if (
             version != "ocid1"
