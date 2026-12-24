@@ -100,6 +100,35 @@ def _melds_to_str(melds: list[dict]) -> str:
     return " / ".join(parts)
 
 
+def _dora_from_indicator(indicator: str) -> str:
+    """ドラ表示牌の次の牌（実際のドラ）を返す。赤5が表示牌なら6がドラ"""
+    for order in (("e", "s", "w", "n"), ("p", "f", "c")):
+        if indicator in order:
+            return order[(order.index(indicator) + 1) % len(order)]
+    code = indicator[:-1] if len(indicator) == 3 and indicator.endswith("r") else indicator
+    if len(code) == 2 and code[0] in "123456789" and code[1] in SUIT_JA:
+        return f"{int(code[0]) % 9 + 1}{code[1]}"
+    return indicator
+
+
+def _river_to_str(river: list[dict] | None) -> str:
+    """河を古い順の文字列にする。立直宣言牌・ツモ切り・鳴かれた牌は注記する"""
+    if river is None:
+        return "不明"
+    parts = []
+    for d in river:
+        notes = []
+        if d.get("riichi"):
+            notes.append("立直宣言")
+        if d.get("tsumogiri"):
+            notes.append("ツモ切り")
+        if d.get("called_by"):
+            notes.append(f"{d['called_by']}が鳴き")
+        note = f"({'・'.join(notes)})" if notes else ""
+        parts.append(f"{_tile_ja(d.get('tile'))}{note}")
+    return " ".join(parts) or "なし"
+
+
 def _format_record(rec: dict) -> dict:
     """新形式レコードまたは旧形式辞書をOCI に送信する局面データに正規化する。"""
     if "meta" in rec and "decision" in rec:
@@ -113,7 +142,9 @@ def _format_record(rec: dict) -> dict:
         honba = meta.get("honba", 0)
         kyotaku = meta.get("kyotaku", 0)
         kyoku_str = f"{kyoku_base} {honba}本場 (供託{kyotaku}本)"
-        dora_str = " ".join(_tile_ja(t) for t in meta.get("dora_indicators", [])) or "不明"
+        indicators = meta.get("dora_indicators", [])
+        dora_str = " ".join(_tile_ja(_dora_from_indicator(t)) for t in indicators) or "不明"
+        indicator_str = " ".join(_tile_ja(t) for t in indicators) or "不明"
 
         turn_num = sit.get("turn", 0)
         wall_rem = sit.get("wall_remaining")
@@ -139,6 +170,7 @@ def _format_record(rec: dict) -> dict:
         tehai_list = me.get("hand_with_trigger_tile", [])
         closed_str = " ".join(_tile_ja(str(t)) for t in tehai_list) if tehai_list else "不明"
         my_melds_str = _melds_to_str(me.get("melds", []))
+        my_river_str = _river_to_str(me.get("river"))
 
         # 他家の状況
         others_parts = []
@@ -149,7 +181,8 @@ def _format_record(rec: dict) -> dict:
                 o_score = f"{op.get('score')}点" if op.get("score") is not None else ""
                 o_riichi = " [立直中]" if op.get("riichi") else ""
                 o_melds = _melds_to_str(op.get("melds", []))
-                others_parts.append(f"{rel_label}({o_wind} {o_score}{o_riichi} / 副露: {o_melds})")
+                o_river = _river_to_str(op.get("river"))
+                others_parts.append(f"{rel_label}({o_wind} {o_score}{o_riichi} / 副露: {o_melds} / 河: {o_river})")
         others_str = " / ".join(others_parts) if others_parts else "情報なし"
 
         pl_choice_str = _choice_to_str(dec.get("player_choice"))
@@ -169,12 +202,14 @@ def _format_record(rec: dict) -> dict:
         return {
             "kyoku": kyoku_str,
             "dora": dora_str,
+            "dora_indicators": indicator_str,
             "turn": str(turn_num),
             "wall_remaining": wall_str,
             "trigger_info": trig_str,
             "self_info": self_info_str,
             "tehai": closed_str,
             "my_melds": my_melds_str,
+            "my_river": my_river_str,
             "others_info": others_str,
             "ai_discard": ai_choice_str,
             "ai_ev": ai_ev_str,
@@ -195,12 +230,14 @@ def _format_record(rec: dict) -> dict:
     return {
         "kyoku": max_loss_turn.get("kyoku", "不明"),
         "dora": "不明",
+        "dora_indicators": "不明",
         "turn": str(max_loss_turn.get("turn", 0)),
         "wall_remaining": "不明",
         "trigger_info": "不明",
         "self_info": "不明",
         "tehai": tehai_str,
         "my_melds": "なし",
+        "my_river": "不明",
         "others_info": "情報なし",
         "ai_discard": max_loss_turn.get("ai_discard", "不明"),
         "ai_ev": str(max_loss_turn.get("ai_ev", 0.0)),

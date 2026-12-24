@@ -30,6 +30,43 @@ class OciClientEndpointTest(unittest.TestCase):
 TEST_ENDPOINT_OCID = "ocid1.genaiagentendpoint.oc1.ap-osaka-1.testdefault"
 
 
+class SituationFormatTest(unittest.TestCase):
+    def test_dora_is_the_tile_after_the_indicator(self):
+        cases = {"6m": "7m", "9p": "1p", "5sr": "6s", "4p": "5p",
+                 "e": "s", "n": "e", "p": "f", "c": "p"}
+        for indicator, dora in cases.items():
+            with self.subTest(indicator=indicator):
+                self.assertEqual(interactllm._dora_from_indicator(indicator), dora)
+
+    def test_dora_and_indicator_are_sent_separately(self):
+        record = {"meta": {"dora_indicators": ["6m", "n"]}, "decision": {}}
+        situation = interactllm._format_record(record)
+        self.assertEqual(situation["dora"], "7萬 東")
+        self.assertEqual(situation["dora_indicators"], "6萬 北")
+
+    def test_rivers_of_all_players_are_sent(self):
+        record = {
+            "meta": {},
+            "decision": {},
+            "self": {"river": [{"tile": "9m", "tsumogiri": False, "riichi": False, "called_by": None}]},
+            "others": {
+                "shimocha": {"river": [
+                    {"tile": "e", "tsumogiri": True, "riichi": False, "called_by": "対面"},
+                    {"tile": "3p", "tsumogiri": False, "riichi": True, "called_by": None},
+                ]},
+                "toimen": {"river": []},
+            },
+        }
+        situation = interactllm._format_record(record)
+        self.assertEqual(situation["my_river"], "9萬")
+        self.assertIn("河: 東(ツモ切り・対面が鳴き) 3筒(立直宣言)", situation["others_info"])
+        self.assertIn("河: なし", situation["others_info"])
+
+    def test_hidden_hands_are_not_sent(self):
+        record = {"meta": {}, "decision": {}, "hidden_info": {"hands": {"shimocha": ["7s", "7s"]}}}
+        self.assertNotIn("7索", json.dumps(interactllm._format_record(record), ensure_ascii=False))
+
+
 class AdviceGenerationTest(unittest.TestCase):
     def setUp(self):
         self.client = Mock()
