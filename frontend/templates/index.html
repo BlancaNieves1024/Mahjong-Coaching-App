@@ -130,6 +130,7 @@
                 <option value="2">西家 (West)</option>
                 <option value="3">北家 (North)</option>
             </select>
+            <small id="seatNote">URL に tw= がある場合は、その席を使います。無い場合はここで選びます。</small>
         </div>
 
         <div id="errorMsg" class="error-message"></div>
@@ -139,6 +140,41 @@
 </div>
 
 <script>
+    // URL の tw= があれば、その席を表示して選択欄を固定する（サーバー側も tw= を優先する）
+    function seatFromUrl(text) {
+        try {
+            const url = new URL(text);
+            if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+            const tw = (url.searchParams.get("tw") || "").trim();
+            return /^[0-3]$/.test(tw) ? tw : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function syncSeat() {
+        const select = document.getElementById('seatSelect');
+        const note = document.getElementById('seatNote');
+        // ファイルを選んだ場合は URL が使われないので、固定しない
+        const hasFile = document.getElementById('fileInput').files.length > 0;
+        const tw = hasFile ? null : seatFromUrl(document.getElementById('inputData').value.trim());
+
+        if (tw !== null) {
+            if (!select.disabled) select.dataset.manual = select.value;
+            select.value = tw;
+            select.disabled = true;
+            note.textContent = "URL の tw=" + tw + " に合わせています。";
+        } else {
+            if (select.disabled) select.value = select.dataset.manual || "0";
+            select.disabled = false;
+            note.textContent = "URL に tw= がある場合は、その席を使います。無い場合はここで選びます。";
+        }
+    }
+
+    document.getElementById('inputData').addEventListener('input', syncSeat);
+    document.getElementById('fileInput').addEventListener('change', syncSeat);
+    window.addEventListener('pageshow', syncSeat);
+
     function validateForm() {
         const inputData = document.getElementById('inputData').value.trim();
         const fileInput = document.getElementById('fileInput').files.length;
