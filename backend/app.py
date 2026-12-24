@@ -4,6 +4,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from flask import Flask, Response, jsonify, request, render_template, abort
 
@@ -36,6 +37,15 @@ def _wants_html() -> bool:
         return False
     # 通常のブラウザアクセス（GET / フォームPOST）
     return "text/html" in request.headers.get("Accept", "") or bool(request.form)
+
+
+def _seat_from_url(url: str) -> str | None:
+    """牌譜URLの tw= を席番号として返す。無い場合や 0〜3 でない場合は None"""
+    try:
+        tw = parse_qs(urlsplit(url).query).get("tw", [""])[0].strip()
+    except ValueError:
+        return None
+    return tw if tw in {"0", "1", "2", "3"} else None
 
 
 def _execute_analysis():
@@ -138,6 +148,10 @@ def _execute_analysis():
                     error_message="JSON データが空です。"
                 ), 400
             return jsonify(error="JSON データが空です"), 400
+
+    # 席の優先順位: URL の tw= → 指定された seat → 東家 (0)
+    if url:
+        seat = _seat_from_url(url) or seat
 
     is_html = _wants_html()
 

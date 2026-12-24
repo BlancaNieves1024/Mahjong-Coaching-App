@@ -147,6 +147,31 @@ class MahjongCoachingBackendTestCase(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 400)
 
+    def _seat_passed_to_pipeline(self, url, seat=None):
+        data = {"input_data": url}
+        if seat is not None:
+            data["seat"] = seat
+        with patch("pipeline.run_analysis", return_value=[]) as run:
+            res = self.client.post("/api/analyze", data=data)
+        self.assertEqual(res.status_code, 200)
+        return run.call_args.kwargs["seat"]
+
+    def test_seat_follows_tw_in_url(self):
+        for tw in range(4):
+            url = f"https://tenhou.net/0/?log=test&tw={tw}"
+            self.assertEqual(self._seat_passed_to_pipeline(url), tw)
+        # 選択欄の値より tw= を優先する
+        self.assertEqual(self._seat_passed_to_pipeline("https://tenhou.net/0/?log=test&tw=3", "1"), 3)
+
+    def test_seat_without_tw_uses_selected_seat(self):
+        self.assertEqual(self._seat_passed_to_pipeline("https://tenhou.net/0/?log=test", "2"), 2)
+
+    def test_seat_without_tw_or_selection_is_east(self):
+        self.assertEqual(self._seat_passed_to_pipeline("https://tenhou.net/0/?log=test"), 0)
+
+    def test_invalid_tw_is_ignored(self):
+        self.assertEqual(self._seat_passed_to_pipeline("https://tenhou.net/0/?log=test&tw=9", "1"), 1)
+
     def test_shanten_calculator_logic(self):
         import shanten_calculator as sc
 
